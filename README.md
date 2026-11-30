@@ -1,1 +1,1 @@
-# Mok-jimai-u-but-
+# Mokejimai uz buta
