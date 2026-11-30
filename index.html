@@ -169,9 +169,9 @@ const mLabel=id=>{const[y,m]=id.split('-');return y+' m. '+MN[+m-1]};
 const mGen=id=>{const[y,m]=id.split('-');return y+' m. '+MNG[+m-1]};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const qty=l=>l.kind==='meter'?r3((l.meters||[]).reduce((s,m)=>s+(m.to!=null&&m.from!=null?m.to-m.from:0),0)):null;
-const calc=l=>l.kind==='meter'?r2((qty(l)||0)*(l.rate||0)+(l.fee||0)):r2(l.amount||0);
+const calc=l=>l.kind==='meter'?r2((qty(l)||0)*(l.rate||0)+(l.fee||0)+(l.extra||0)):r2(l.amount||0);
 const fin=l=>l.paid!=null?l.paid:calc(l);
-const isInfo=l=>l.kind==='meter'&&l.rate==null&&l.fee==null&&l.paid==null;
+const isInfo=l=>l.kind==='meter'&&l.rate==null&&l.fee==null&&l.paid==null&&l.extra==null;
 const total=mo=>r2((mo.lines||[]).reduce((s,l)=>s+fin(l),0));
 const prevId=id=>{let[y,m]=id.split('-').map(Number);m--;if(!m){m=12;y--}return y+'-'+String(m).padStart(2,'0')};
 const nextId=id=>{let[y,m]=id.split('-').map(Number);m++;if(m>12){m=1;y++}return y+'-'+String(m).padStart(2,'0')};
@@ -198,8 +198,8 @@ function renderForm(){
   let body='';
   if(l.kind==='meter'){
    const mu=l.meters.length>1;body=(l.meters||[]).map((m,j)=>`<div class="meter${mu?' multi':''}">${mu?`<label class="ml">Skaitiklio vieta<input data-li="${i}" data-mi="${j}" data-f="mlabel" value="${esc(m.label||'')}" placeholder="pvz. Vonia"></label>`:''}<label>Nuo<input inputmode="decimal" data-li="${i}" data-mi="${j}" data-f="from" value="${esc(fv(m.from))}"></label><label>Iki<input inputmode="decimal" data-li="${i}" data-mi="${j}" data-f="to" value="${esc(fv(m.to))}"></label><span class="q" data-o="q${i}_${j}"></span>${l.meters.length>1?`<button class="x" data-li="${i}" data-mi="${j}" data-act="rmmeter" aria-label="Pašalinti skaitiklį">×</button>`:'<span></span>'}</div>`).join('')
-   +`<button class="ghost" data-li="${i}" data-act="addmeter" style="margin-top:4px">+ Dar vienas skaitiklis</button>`
-   +`<div class="fields"><label>Tarifas, €/vnt.<input inputmode="decimal" data-li="${i}" data-f="rate" value="${esc(fv(l.rate))}"></label><label>Mėn. mokestis, €<input inputmode="decimal" data-li="${i}" data-f="fee" value="${esc(fv(l.fee))}"></label><label>Vienetai<input data-li="${i}" data-f="unit" value="${esc(l.unit||'')}" placeholder="m³, kWh"></label>${grp(l,i)}</div>`;
+   +`<button class="ghost" data-li="${i}" data-act="addmeter" style="margin-top:4px">+ Dar vienas skaitiklis</button>`+(l.extraLabel==null?`<button class="ghost" data-li="${i}" data-act="addextra" style="margin-top:4px">+ Papildomas mokestis</button>`:`<button class="ghost" data-li="${i}" data-act="rmextra" style="margin-top:4px;color:var(--mute)">− Pašalinti „${esc(l.extraLabel||'Papildomas mokestis')}“</button>`)
+   +`<div class="fields"><label>Tarifas, €/vnt.<input inputmode="decimal" data-li="${i}" data-f="rate" value="${esc(fv(l.rate))}"></label><label>Mėn. mokestis, €<input inputmode="decimal" data-li="${i}" data-f="fee" value="${esc(fv(l.fee))}"></label>${l.extraLabel!=null?`<label>${esc(l.extraLabel||'Papildomas mokestis')}, €<input inputmode="decimal" data-li="${i}" data-f="extra" value="${esc(fv(l.extra))}"></label>`:''}<label>Vienetai<input data-li="${i}" data-f="unit" value="${esc(l.unit||'')}" placeholder="m³, kWh"></label>${grp(l,i)}</div>`;
   }else{
    body=`<div class="fields"><label>Suma, €<input inputmode="decimal" data-li="${i}" data-f="amount" value="${esc(fv(l.amount))}"></label>${grp(l,i)}</div>`;
   }
@@ -213,7 +213,7 @@ const grp=(l,i)=>`<label>Sąskaita<input data-li="${i}" data-f="group" value="${
 function updOut(){
  if(!draft)return;
  draft.lines.forEach((l,i)=>{
-  const c=document.querySelector(`[data-o="c${i}"]`);if(c)c.textContent=isInfo(l)?`tik rodmenys: ${fq(qty(l))} ${l.unit||''}`:eur(calc(l))+(l.kind==='meter'?` (${fq(qty(l))} ${l.unit||'vnt.'})`:'');
+  const c=document.querySelector(`[data-o="c${i}"]`);if(c)c.textContent=isInfo(l)?`tik rodmenys: ${fq(qty(l))} ${l.unit||''}`:eur(calc(l))+(l.kind==='meter'?` (${fq(qty(l))} ${l.unit||'vnt.'})`:'')+(l.extra?` · įsk. ${(l.extraLabel||'papildomai').toLowerCase()} ${eur(l.extra)}`:'');
   (l.meters||[]).forEach((m,j)=>{const q=document.querySelector(`[data-o="q${i}_${j}"]`);if(q)q.textContent=m.to!=null&&m.from!=null?`= ${fq(r3(m.to-m.from))} ${l.unit||''}`:''});
  });
  renderSlip();updSave();
@@ -251,6 +251,8 @@ $('#form').addEventListener('change',e=>{const el=e.target;if(el.dataset.f==='ki
 $('#form').addEventListener('click',e=>{
  const b=e.target.closest('button[data-act]');if(!b)return;const i=+b.dataset.li,l=draft.lines[i];
  if(b.dataset.act==='rmline')draft.lines.splice(i,1);
+ if(b.dataset.act==='addextra'){l.extraLabel=/elektr/i.test(l.name)?'Bendrų patalpų elektra':'Papildomas mokestis';l.extra=null}
+ if(b.dataset.act==='rmextra'){delete l.extraLabel;delete l.extra}
  if(b.dataset.act==='addmeter')l.meters.push({label:'',from:null,to:null});
  if(b.dataset.act==='rmmeter')l.meters.splice(+b.dataset.mi,1);
  markDirty();renderForm();
@@ -272,7 +274,7 @@ $('#bnewok').addEventListener('click',()=>{
 });
 function newMonth(id){
  const before=sortedIds().filter(x=>x<id),sid=before[before.length-1],src=sid?months[sid]:null;
- const lines=src?clone(src.lines).map(l=>({...l,meters:(l.meters&&l.meters.length?l.meters:[{}]).map(m=>({label:m.label||'',from:m.to??null,to:null})),paid:null})):DEFAULT();
+ const lines=src?clone(src.lines).map(l=>({...l,meters:(l.meters&&l.meters.length?l.meters:[{}]).map(m=>({label:m.label||'',from:m.to??null,to:null})),paid:null,...(l.extraLabel!=null?{extra:null}:{})})):DEFAULT();
  cur=id;draft={month:id,lines,note:''};dirty=true;renderMonthSel();renderForm();return sid||null;
 }
 /* ---------- PDF import (Širvintų šiluma) – atpažinimas naršyklėje ---------- */
@@ -318,7 +320,7 @@ function applyBill(r,st){
  st.textContent=`Įkelta: ${mLabel(id)} – atliekos ${eur(a.amount)}, paslaugos ${eur(p.amount)}, šiluma ir karštas vanduo ${eur(n('siluma'))} ${kvS!=null?'(iš jų karštas vanduo '+eur(kvS)+')':''}. `+`Iš viso ${eur(sum)} – palyginkite su „Mokėti iš viso“ pranešime. `+'Patikrinkite ir spauskite „Išsaugoti“.';
 }
 const SS='Širvintų šiluma';
-const DEFAULT=()=>[['Dujos','meter','m³',''],['Elektra','meter','kWh',''],['Šaltas vanduo','meter','m³',''],['Karštas vanduo','meter','m³',SS],['Šiluma ir karštas vanduo','fixed','',SS],['Komunalinės atliekos','fixed','',SS],['Komunalinės paslaugos','fixed','',SS]].map(([name,kind,unit,group])=>({name,kind,unit,group,meters:[{from:null,to:null}],rate:null,fee:null,amount:null,paid:null}));
+const DEFAULT=()=>[['Dujos','meter','m³',''],['Elektra','meter','kWh','',{extraLabel:'Bendrų patalpų elektra'}],['Šaltas vanduo','meter','m³',''],['Karštas vanduo','meter','m³',SS],['Šiluma ir karštas vanduo','fixed','',SS],['Komunalinės atliekos','fixed','',SS],['Komunalinės paslaugos','fixed','',SS]].map(([name,kind,unit,group,x])=>({...(x||{}),name,kind,unit,group,meters:[{from:null,to:null}],rate:null,fee:null,amount:null,paid:null}));
 $('#bsave').addEventListener('click',async()=>{
  if(!sb||!user||!draft||saving)return;saving=true;updSave();
  const body=clone(draft);body.month=cur;delete body.updatedAt;
