@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buto komunaliniai</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm household ledger, precise like a utility statement
+   IDEA: the monthly payment slip — readings, tariffs, one total at the bottom
+   PICTURE: the month's slip: big total, breakdown band, lines with dots
+   COLOUR and TYPE: white, ink, deep teal; Libre Caslon for totals, Inter for everything else
+   LAYOUT: tabs on top; entry form left, slip right (stacks on phone); charts full width */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6eded);--mute:light-dark(#5c636b,#93a3a6);--rule:light-dark(#dfe4e6,#24343a);--teal:light-dark(#0b5d63,#62b9b9);--soft:light-dark(#edf4f4,#12222a);--card:light-dark(#fff,#101b1f);--bad:light-dark(#b23a2e,#ff8f80);--good:light-dark(#1b7447,#72d39e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--teal);color:#fff;padding-bottom:0}
+header h1{font:400 clamp(28px,4vw,44px)/1.05 "Libre Caslon Text",Georgia,serif;margin:0 0 18px;text-wrap:balance}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px 8px 0 0;font-weight:500;opacity:.85}
+nav a.on{background:var(--bg);color:var(--ink);opacity:1}
+nav a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:28px;align-items:start}
+.slip{position:sticky;top:16px;border:1px solid var(--rule);border-radius:12px;padding:22px;background:var(--soft)}
+.slip .m{color:var(--mute);font-size:14px}
+.big{font:400 clamp(40px,6vw,56px)/1.05 "Libre Caslon Text",Georgia,serif;margin:6px 0 4px;white-space:nowrap}
+.delta{font-size:14px;color:var(--mute)}.up{color:var(--bad)}.dn{color:var(--good)}
+.stackbar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:16px 0 12px;background:var(--rule)}
+.stackbar i{display:block;height:100%}
+.slip ul{list-style:none;margin:0;padding:0}
+.slip li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--rule);font-size:15px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.warn{color:var(--bad);font-size:13px;margin-top:10px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+select,input,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+select,input,textarea{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:9px 10px;min-height:44px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--rule);background:var(--card);cursor:pointer}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+button.pri:disabled{opacity:.45;cursor:default}
+button.ghost{border:0;background:none;color:var(--teal);padding:0 8px;font-weight:500}
+button.x{border:0;background:none;color:var(--mute);font-size:22px;padding:0 10px}
+.line{border:1px solid var(--rule);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--card);border-left-width:5px}
+.lhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lhead .nm{flex:1 1 200px;font-weight:600}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+label input{color:var(--ink)}
+.meter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px 44px;gap:10px;align-items:end;margin-top:10px}
+.meter .q{padding-bottom:11px;font-size:15px;white-space:nowrap}
+.meter.multi{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 90px 44px}
+.lfoot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--rule)}
+.lfoot b{font-size:18px;white-space:nowrap}
+.note{font-size:13px;color:var(--mute)}
+.msg{padding:12px 14px;border-radius:8px;background:var(--soft);margin-bottom:16px}
+.msg:empty{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:24px}
+.kpi{border-top:3px solid var(--teal);padding:10px 2px}
+.kpi .v{font:400 30px/1.1 "Libre Caslon Text",Georgia,serif;white-space:nowrap}
+.kpi .l{font-size:13px;color:var(--mute)}
+h2{font-size:20px;margin:28px 0 10px}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:6px 0}
+.share{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 90px;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.share .t{height:12px;border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--soft)}
+.scroll{overflow-x:auto}
+.empty{padding:40px 0;color:var(--mute)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.slip{position:static;order:-1}}
+@media(max-width:600px){nav a{padding:10px 11px;font-size:15px}.meter,.meter.multi{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.meter .ml{grid-column:1/-1}.meter .q{grid-column:1/-1;padding:0}.share{grid-template-columns:minmax(0,1fr) 80px}.share .t{grid-column:1/-1;order:3}table{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.stackbar i,.share .t{transition:width .4s ease}}
+</style></head><body>
+<header class="band"><div class="wrap">
+<h1>Buto komunaliniai mokesčiai</h1>
+<div id="who" class="note" hidden style="color:#d8ecec;margin:-8px 0 14px"><span id="whoem"></span> · <button class="ghost" id="logout" style="color:#fff;min-height:32px;padding:0 4px">Atsijungti</button></div>
+<nav><a href="#ivedimas" data-v="ivedimas">Mėnesio įvedimas</a><a href="#statistika" data-v="statistika">Statistika</a><a href="#istorija" data-v="istorija">Istorija</a></nav>
+</div></header>
+<section class="band" id="login"><div class="wrap" style="max-width:420px;margin:0">
+ <h2 style="margin-top:0">Prisijungimas</h2>
+ <form id="lform" style="display:grid;gap:12px">
+  <label>El. paštas<input type="email" id="lem" required autocomplete="email"></label>
+  <label>Slaptažodis<input type="password" id="lpw" required minlength="8" autocomplete="current-password"></label>
+  <div class="bar" style="margin:0"><button class="pri" id="lin" type="submit">Prisijungti</button><button id="lreg" type="submit">Registruotis</button></div>
+  <div class="note" id="lst"></div>
+ </form>
+</div></section>
+<main class="band" hidden><div class="wrap">
+<div class="msg" id="msg">Kraunami duomenys…</div>
+
+
+<section class="view" id="v-ivedimas">
+ <div class="bar">
+  <select id="msel" aria-label="Mėnuo"></select>
+  <button id="bnew">+ Naujas mėnuo</button>
+  <span id="newbox" hidden><input type="month" id="newm" aria-label="Naujo mėnesio data"> <button id="bnewok" class="pri">Sukurti</button></span>
+  <span style="flex:1"></span>
+  <button id="bpdf">Įkelti šilumos pranešimą (PDF)</button><input type="file" id="fpdf" accept="application/pdf,.pdf" hidden>
+ </div>
+ <div class="note" id="pdfst" style="margin:-8px 0 16px"></div>
+ <div class="grid">
+  <div>
+   <div id="form"></div>
+   <div class="bar" id="actions" hidden>
+    <button class="ghost" id="baddline">+ Pridėti paslaugą</button>
+   </div>
+   <label id="notewrap" hidden>Pastabos<textarea id="note" rows="2"></textarea></label>
+   <div class="bar" id="savebar" hidden style="margin-top:16px">
+    <button class="pri" id="bsave" disabled>Išsaugoti</button>
+    <button id="bundo" hidden>Atšaukti pakeitimus</button>
+    <span class="note" id="savest"></span>
+    <span style="flex:1"></span>
+    <button class="ghost" id="bdel" style="color:var(--bad)">Ištrinti mėnesį</button>
+    <span id="delbox" hidden>Tikrai ištrinti? <button id="bdelok" style="color:var(--bad)">Ištrinti</button> <button id="bdelno">Ne</button></span>
+   </div>
+  </div>
+  <aside class="slip" id="slip"></aside>
+ </div>
+</section>
+
+<section class="view" id="v-statistika">
+ <div class="bar"><label style="flex-direction:row;align-items:center;gap:8px;font-size:15px">Laikotarpis <select id="ysel"></select></label></div>
+ <div class="kpis" id="kpis"></div>
+ <h2>Mokėjimai pagal mėnesius</h2>
+ <div class="legend" id="leg1"></div>
+ <div class="fig"><svg id="c1" role="img" aria-label="Mėnesio sumos pagal paslaugas"></svg></div>
+ <h2>Kam išleidžiama daugiausia</h2>
+ <div id="shares"></div>
+ <h2>Suvartojimas</h2>
+ <div class="bar"><select id="csel" aria-label="Paslauga"></select></div>
+ <div class="legend" id="leg2"></div>
+ <div class="fig" style="min-height:260px"><svg id="c2" role="img" aria-label="Suvartojimas pagal mėnesius"></svg></div>
+ <h2>Vidutinė mėnesio suma pagal metus</h2>
+ <div id="ybars"></div>
+ <h2>Metų suvestinė</h2>
+ <div class="scroll" id="ytab"></div>
+</section>
+
+<section class="view" id="v-istorija">
+ <div class="bar"><button id="bcsv">Kopijuoti kaip CSV</button><span class="note" id="csvst"></span></div>
+ <div class="scroll" id="htab"></div>
+</section>
+</div></main>
+
+<datalist id="groups"><option value="Širvintų šiluma"></datalist>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const MN=['sausis','vasaris','kovas','balandis','gegužė','birželis','liepa','rugpjūtis','rugsėjis','spalis','lapkritis','gruodis'];
+const MNG=['sausį','vasarį','kovą','balandį','gegužę','birželį','liepą','rugpjūtį','rugsėjį','spalį','lapkritį','gruodį'];
+const MS=['Sau','Vas','Kov','Bal','Geg','Bir','Lie','Rgp','Rgs','Spa','Lap','Gru'];
+const PAL=['#0b5d63','#c8553d','#3d6fb6','#e0a42e','#8c5383','#5b8e7d','#9a8f82','#d17a9b','#4f5b66','#7fa650'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:null};
+const r2=n=>Math.round(n*100)/100, r3=n=>Math.round(n*1000)/1000;
+const eur=n=>n==null?'–':n.toLocaleString('lt-LT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const fv=n=>n==null?'':String(n).replace('.',',');
+const fq=n=>n==null?'–':n.toLocaleString('lt-LT',{maximumFractionDigits:3});
+const mLabel=id=>{const[y,m]=id.split('-');return y+' m. '+MN[+m-1]};
+const mGen=id=>{const[y,m]=id.split('-');return y+' m. '+MNG[+m-1]};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const qty=l=>l.kind==='meter'?r3((l.meters||[]).reduce((s,m)=>s+(m.to!=null&&m.from!=null?m.to-m.from:0),0)):null;
+const calc=l=>l.kind==='meter'?r2((qty(l)||0)*(l.rate||0)+(l.fee||0)):r2(l.amount||0);
+const fin=l=>l.paid!=null?l.paid:calc(l);
+const isInfo=l=>l.kind==='meter'&&l.rate==null&&l.fee==null&&l.paid==null;
+const total=mo=>r2((mo.lines||[]).reduce((s,l)=>s+fin(l),0));
+const prevId=id=>{let[y,m]=id.split('-').map(Number);m--;if(!m){m=12;y--}return y+'-'+String(m).padStart(2,'0')};
+const nextId=id=>{let[y,m]=id.split('-').map(Number);m++;if(m>12){m=1;y++}return y+'-'+String(m).padStart(2,'0')};
+
+let months={},cur=null,draft=null,dirty=false,saving=false,colors={};
+const msg=t=>{$('#msg').textContent=t||''};
+const sortedIds=()=>Object.keys(months).sort();
+const colorOf=n=>colors[n]||'#888';
+function buildColors(){colors={};let i=0;for(const id of sortedIds())for(const l of months[id].lines||[])if(!(l.name in colors))colors[l.name]=PAL[i++%PAL.length];if(draft)for(const l of draft.lines)if(!(l.name in colors))colors[l.name]=PAL[i++%PAL.length]}
+
+/* ---------- routing ---------- */
+const VIEWS=['ivedimas','statistika','istorija'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'ivedimas';for(const x of VIEWS){$('#v-'+x).classList.toggle('on',x===v)}document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));if(v==='statistika')renderStats();if(v==='istorija')renderHist()}
+addEventListener('hashchange',route);
+
+/* ---------- entry form ---------- */
+function renderMonthSel(){const ids=sortedIds();if(cur&&!months[cur])ids.push(cur);ids.sort().reverse();$('#msel').innerHTML=ids.length?ids.map(id=>`<option value="${esc(id)}"${id===cur?' selected':''}>${esc(mLabel(id))}${months[id]?'':' (neišsaugotas)'}</option>`).join(''):'<option>Dar nėra mėnesių</option>';$('#msel').disabled=!ids.length}
+function renderForm(){
+ const has=!!draft;['#actions','#notewrap','#savebar'].forEach(s=>$(s).hidden=!has);
+ if(!has){$('#form').innerHTML='<p class="empty">Dar neįvestas nė vienas mėnuo. Spauskite „+ Naujas mėnuo“.</p>';renderSlip();return}
+ buildColors();
+ $('#form').innerHTML=draft.lines.map((l,i)=>{
+  const head=`<div class="lhead"><input class="nm" data-li="${i}" data-f="name" value="${esc(l.name)}" aria-label="Paslaugos pavadinimas"><select data-li="${i}" data-f="kind" aria-label="Skaičiavimo būdas"><option value="meter"${l.kind==='meter'?' selected':''}>Pagal skaitiklį</option><option value="fixed"${l.kind==='fixed'?' selected':''}>Fiksuota suma</option></select><button class="x" data-li="${i}" data-act="rmline" aria-label="Pašalinti paslaugą">×</button></div>`;
+  let body='';
+  if(l.kind==='meter'){
+   const mu=l.meters.length>1;body=(l.meters||[]).map((m,j)=>`<div class="meter${mu?' multi':''}">${mu?`<label class="ml">Skaitiklio vieta<input data-li="${i}" data-mi="${j}" data-f="mlabel" value="${esc(m.label||'')}" placeholder="pvz. Vonia"></label>`:''}<label>Nuo<input inputmode="decimal" data-li="${i}" data-mi="${j}" data-f="from" value="${esc(fv(m.from))}"></label><label>Iki<input inputmode="decimal" data-li="${i}" data-mi="${j}" data-f="to" value="${esc(fv(m.to))}"></label><span class="q" data-o="q${i}_${j}"></span>${l.meters.length>1?`<button class="x" data-li="${i}" data-mi="${j}" data-act="rmmeter" aria-label="Pašalinti skaitiklį">×</button>`:'<span></span>'}</div>`).join('')
+   +`<button class="ghost" data-li="${i}" data-act="addmeter" style="margin-top:4px">+ Dar vienas skaitiklis</button>`
+   +`<div class="fields"><label>Tarifas, €/vnt.<input inputmode="decimal" data-li="${i}" data-f="rate" value="${esc(fv(l.rate))}"></label><label>Mėn. mokestis, €<input inputmode="decimal" data-li="${i}" data-f="fee" value="${esc(fv(l.fee))}"></label><label>Vienetai<input data-li="${i}" data-f="unit" value="${esc(l.unit||'')}" placeholder="m³, kWh"></label>${grp(l,i)}</div>`;
+  }else{
+   body=`<div class="fields"><label>Suma, €<input inputmode="decimal" data-li="${i}" data-f="amount" value="${esc(fv(l.amount))}"></label>${grp(l,i)}</div>`;
+  }
+  const foot=`<div class="lfoot"><span class="note">Apskaičiuota<br><b data-o="c${i}"></b></span><label>Faktiškai sumokėta, € <input inputmode="decimal" data-li="${i}" data-f="paid" value="${esc(fv(l.paid))}" placeholder="jei kitokia" style="width:150px"></label></div>`;
+  return `<div class="line" style="border-left-color:${colorOf(l.name)}">${head}${body}${foot}</div>`;
+ }).join('');
+ $('#note').value=draft.note||'';
+ updOut();
+}
+const grp=(l,i)=>`<label>Sąskaita<input data-li="${i}" data-f="group" value="${esc(l.group||'')}" placeholder="pvz. Širvintų šiluma" list="groups"></label>`;
+function updOut(){
+ if(!draft)return;
+ draft.lines.forEach((l,i)=>{
+  const c=document.querySelector(`[data-o="c${i}"]`);if(c)c.textContent=isInfo(l)?`tik rodmenys: ${fq(qty(l))} ${l.unit||''}`:eur(calc(l))+(l.kind==='meter'?` (${fq(qty(l))} ${l.unit||'vnt.'})`:'');
+  (l.meters||[]).forEach((m,j)=>{const q=document.querySelector(`[data-o="q${i}_${j}"]`);if(q)q.textContent=m.to!=null&&m.from!=null?`= ${fq(r3(m.to-m.from))} ${l.unit||''}`:''});
+ });
+ renderSlip();updSave();
+}
+function renderSlip(){
+ const s=$('#slip');
+ if(!draft){s.innerHTML='<p class="m">Pasirinkite arba sukurkite mėnesį.</p>';return}
+ const t=total(draft),pid=prevId(cur),p=months[pid],ly=months[(+cur.slice(0,4)-1)+cur.slice(4)];
+ const d=(o,lbl)=>{if(!o)return'';const x=r2(t-total(o));return `<div class="delta"><span class="${x>0?'up':x<0?'dn':''}">${x>0?'+':''}${esc(eur(x))}</span> nei ${esc(lbl)}</div>`};
+ const parts=draft.lines.filter(l=>!isInfo(l)).map(l=>({n:l.name,v:fin(l)})).filter(x=>x.v>0);
+ const missing=draft.lines.filter(l=>l.kind==='meter'&&(l.meters||[]).some(m=>m.to==null)).map(l=>l.name);
+ s.innerHTML=`<div class="m">${esc(mLabel(cur))}${dirty?' · neišsaugota':''}</div><div class="big">${esc(eur(t))}</div>${d(p,mGen(pid))}${d(ly,'pernai tą patį mėnesį')}
+ <div class="stackbar">${parts.map(x=>`<i style="width:${t?x.v/t*100:0}%;background:${colorOf(x.n)}" title="${esc(x.n)}"></i>`).join('')}</div>
+ <ul>${draft.lines.map(l=>`<li><span><span class="dot" style="background:${colorOf(l.name)}"></span>${esc(l.name)}${mBreak(l)}</span><span class="num">${isInfo(l)?esc(fq(qty(l))+' '+(l.unit||'')):esc(eur(fin(l)))}</span></li>`).join('')}</ul>
+ ${groups(draft)}
+ ${missing.length?`<div class="warn">Neįvesti skaitiklių rodmenys „Iki“: ${esc(missing.join(', '))}</div>`:''}`;
+}
+const mLab=(m,j)=>m.label||('Skaitiklis '+(j+1));
+function mBreak(l){if(l.kind!=='meter'||!l.meters||l.meters.length<2)return'';return '<br><span class="note">'+l.meters.map((m,j)=>esc(mLab(m,j))+' '+(m.to!=null&&m.from!=null?esc(fq(r3(m.to-m.from)))+' '+esc(l.unit||''):'–')).join(' · ')+'</span>'}
+function groups(mo){const g={};for(const l of mo.lines){const k=(l.group||'').trim()||'Savo skaičiavimai';g[k]=r2((g[k]||0)+fin(l))}const ks=Object.keys(g);if(ks.length<2&&ks[0]==='Savo skaičiavimai')return'';return `<div class="m" style="margin-top:14px">Pagal sąskaitas</div><ul>${ks.map(k=>`<li><span>${esc(k)}</span><span class="num"><b>${esc(eur(g[k]))}</b></span></li>`).join('')}</ul>`}
+function updSave(){const b=$('#bsave');b.disabled=!dirty||saving;b.textContent=saving?'Saugoma…':'Išsaugoti';$('#bundo').hidden=!dirty;$('#savest').textContent=dirty?'Yra neišsaugotų pakeitimų':(months[cur]?'Išsaugota':'');$('#bdel').hidden=!months[cur];}
+function markDirty(){dirty=true}
+
+$('#form').addEventListener('input',e=>{
+ const el=e.target,i=+el.dataset.li,f=el.dataset.f;if(!draft||isNaN(i)||!f||f==='kind')return;
+ const l=draft.lines[i];
+ if(f==='from'||f==='to'){l.meters[+el.dataset.mi][f]=num(el.value)}
+ else if(f==='mlabel'){l.meters[+el.dataset.mi].label=el.value.trim()}
+ else if(f==='name'){l.name=el.value;buildColors()}
+ else if(f==='unit'||f==='group'){l[f]=el.value}
+ else l[f]=num(el.value);
+ markDirty();updOut();
+});
+$('#form').addEventListener('change',e=>{const el=e.target;if(el.dataset.f==='kind'){const l=draft.lines[+el.dataset.li];l.kind=el.value;if(!l.meters||!l.meters.length)l.meters=[{from:null,to:null}];markDirty();renderForm()}else if(el.dataset.f==='name'){renderForm()}});
+$('#form').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-act]');if(!b)return;const i=+b.dataset.li,l=draft.lines[i];
+ if(b.dataset.act==='rmline')draft.lines.splice(i,1);
+ if(b.dataset.act==='addmeter')l.meters.push({label:'',from:null,to:null});
+ if(b.dataset.act==='rmmeter')l.meters.splice(+b.dataset.mi,1);
+ markDirty();renderForm();
+});
+$('#note').addEventListener('input',e=>{draft.note=e.target.value;markDirty();updSave();renderSlip()});
+$('#baddline').addEventListener('click',()=>{draft.lines.push({name:'Nauja paslauga',kind:'fixed',unit:'',meters:[{from:null,to:null}],rate:null,fee:null,amount:null,paid:null});markDirty();renderForm()});
+$('#msel').addEventListener('change',e=>{
+ if(dirty){msg('Pirmiausia išsaugokite arba atšaukite šio mėnesio pakeitimus.');e.target.value=cur;return}
+ msg('');select(e.target.value);
+});
+function select(id){cur=id;draft=months[id]?clone(months[id]):null;dirty=false;renderMonthSel();renderForm()}
+$('#bundo').addEventListener('click',()=>{dirty=false;if(months[cur])select(cur);else{const ids=sortedIds();select(ids[ids.length-1]||null);if(!ids.length){cur=null;draft=null;renderMonthSel();renderForm()}}msg('')});
+$('#bnew').addEventListener('click',()=>{if(dirty){msg('Pirmiausia išsaugokite arba atšaukite šio mėnesio pakeitimus.');return}const ids=sortedIds();const d=new Date();$('#newm').value=ids.length?nextId(ids[ids.length-1]):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');$('#newbox').hidden=false;$('#newm').focus()});
+$('#bnewok').addEventListener('click',()=>{
+ const id=$('#newm').value;if(!/^\d{4}-\d{2}$/.test(id))return;$('#newbox').hidden=true;
+ if(months[id]){select(id);return}
+ const src=newMonth(id);
+ msg(src?`Paslaugos, tarifai ir rodmenys „Nuo“ perkelti iš ankstesnio mėnesio (${mLabel(src)}). Įveskite naujus rodmenis „Iki“ ir išsaugokite.`:'Įveskite duomenis ir išsaugokite.');
+});
+function newMonth(id){
+ const before=sortedIds().filter(x=>x<id),sid=before[before.length-1],src=sid?months[sid]:null;
+ const lines=src?clone(src.lines).map(l=>({...l,meters:(l.meters&&l.meters.length?l.meters:[{}]).map(m=>({label:m.label||'',from:m.to??null,to:null})),paid:null})):DEFAULT();
+ cur=id;draft={month:id,lines,note:''};dirty=true;renderMonthSel();renderForm();return sid||null;
+}
+/* ---------- PDF import (Širvintų šiluma) – atpažinimas naršyklėje ---------- */
+$('#bpdf').addEventListener('click',()=>$('#fpdf').click());
+function parseBill(txt){
+ const N=s=>s==null?null:parseFloat(String(s).replace(',','.'));
+ const per=txt.match(/laikotarpis\s+nuo\s+(\d{4})-(\d{2})/i);
+ const SEC=['atliekos','paslaugos','siluma'],MK={atliekos:['Pastovioji dalis','Kintamoji dalis','Rinkliava'],paslaugos:['Administravimo','Kaupiamasis','Techninė'],siluma:['Suvartotas karštas','Šiluma ir karštas','Butui priskirta']};
+ const out={menuo:per?per[1]+'-'+per[2]:null};const re=/Pradžios likutis/g;let m,i=0;
+ while((m=re.exec(txt))){const nums=[...txt.slice(m.index+16,m.index+700).matchAll(/-?\d+[.,]\d{2}(?![\d])/g)].map(x=>N(x[0]));const before=txt.slice(0,m.index);
+  let best=null,bp=-1;for(const s of SEC)for(const k of MK[s]){const p=before.lastIndexOf(k);if(p>bp){bp=p;best=s}}
+  const key=best&&out[best]==null?best:SEC[i];if(nums.length>=4&&key)out[key]=nums[3];i++}
+ const hw=txt.match(/Suvartotas karštas vanduo[\s\S]{0,40}?(-?\d+,\d+)\s+(-?\d+,\d+)\s+\d+\s+(-?\d+,\d+)\s+(-?\d+,\d+)/);
+ if(hw){out.kv_kiekis=N(hw[1]);out.kv_suma=N(hw[4])}
+ const rd=txt.match(/Vieta\s+Nuo\s+Iki\s+Skirt\.?\s+\d+\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)/);
+ if(rd){out.kv_nuo=N(rd[1]);out.kv_iki=N(rd[2])}
+ return out}
+$('#fpdf').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;const st=$('#pdfst');
+ if(typeof pdfjsLib==='undefined'){st.textContent='Nepavyko įkelti PDF skaitytuvo. Pabandykite perkrauti puslapį.';return}
+ $('#bpdf').disabled=true;st.textContent='Skaitomas pranešimas…';
+ try{
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let txt='';
+  for(let p=1;p<=Math.min(pdf.numPages,2);p++){const c=await (await pdf.getPage(p)).getTextContent();txt+=c.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('')+'\n'}
+  applyBill(parseBill(txt),st);
+ }catch(err){st.textContent='Nepavyko perskaityti pranešimo'+(err&&err.message?': '+err.message:'.')}
+ $('#bpdf').disabled=false;
+});
+function applyBill(r,st){
+ const n=k=>num(r&&r[k]);const id=r&&/^\d{4}-\d{2}$/.test(r.menuo||'')?r.menuo:null;
+ if(!id||n('siluma')==null){st.textContent='Nepavyko atpažinti laikotarpio ar sumų. Įveskite ranka.';return}
+ if(dirty&&cur!==id){st.textContent=`Pranešimas už ${mLabel(id)}. Pirmiausia išsaugokite arba atšaukite dabartinio mėnesio pakeitimus.`;return}
+ if(cur!==id){if(months[id])select(id);else newMonth(id)}
+ const L=draft.lines,find=(nm,kind)=>{let l=L.find(x=>x.name===nm);if(!l){l={name:nm,kind,unit:kind==='meter'?'m³':'',group:SS,meters:[{from:null,to:null}],rate:null,fee:null,amount:null,paid:null};L.push(l)}l.kind=kind;l.group=SS;l.paid=null;return l};
+ const a=find('Komunalinės atliekos','fixed');a.amount=n('atliekos')??0;
+ const p=find('Komunalinės paslaugos','fixed');p.amount=n('paslaugos')??0;
+ const kvS=n('kv_suma'),kvQ=n('kv_kiekis');
+ const kv=find('Karštas vanduo','meter');kv.meters=[{label:'Vonia',from:n('kv_nuo'),to:n('kv_iki')??(n('kv_nuo')!=null&&kvQ!=null?r3(n('kv_nuo')+kvQ):null)}];kv.rate=null;kv.fee=null;kv.paid=null;
+ const h=find('Šiluma ir karštas vanduo','fixed');h.amount=r2(n('siluma'));
+ if(kvS!=null){const t=(draft.note||'').split('\n').filter(x=>!x.startsWith('Karštas vanduo pagal pranešimą'));t.push(`Karštas vanduo pagal pranešimą: ${eur(kvS)}${kvQ!=null?' ('+fq(kvQ)+' m³)':''}.`);draft.note=t.join('\n').trim()}
+ dirty=true;renderMonthSel();renderForm();
+ const sum=r2(a.amount+p.amount+n('siluma')),v=n('viso');
+ st.textContent=`Įkelta: ${mLabel(id)} – atliekos ${eur(a.amount)}, paslaugos ${eur(p.amount)}, šiluma ir karštas vanduo ${eur(n('siluma'))} ${kvS!=null?'(iš jų karštas vanduo '+eur(kvS)+')':''}. `+`Iš viso ${eur(sum)} – palyginkite su „Mokėti iš viso“ pranešime. `+'Patikrinkite ir spauskite „Išsaugoti“.';
+}
+const SS='Širvintų šiluma';
+const DEFAULT=()=>[['Dujos','meter','m³',''],['Elektra','meter','kWh',''],['Šaltas vanduo','meter','m³',''],['Karštas vanduo','meter','m³',SS],['Šiluma ir karštas vanduo','fixed','',SS],['Komunalinės atliekos','fixed','',SS],['Komunalinės paslaugos','fixed','',SS]].map(([name,kind,unit,group])=>({name,kind,unit,group,meters:[{from:null,to:null}],rate:null,fee:null,amount:null,paid:null}));
+$('#bsave').addEventListener('click',async()=>{
+ if(!sb||!user||!draft||saving)return;saving=true;updSave();
+ const body=clone(draft);body.month=cur;delete body.updatedAt;
+ try{const{error}=await sb.from('months').upsert({user_id:user.id,month:cur,lines:body.lines,note:body.note||null,source:body.source||'app'},{onConflict:'user_id,month'});if(error)throw error;months[cur]=clone(body);draft=body;dirty=false;msg('');renderAll()}
+ catch(e){msg('Nepavyko išsaugoti: '+((e&&e.message)||'klaida.'))}
+ saving=false;updSave();renderSlip();renderMonthSel();
+});
+$('#bdel').addEventListener('click',()=>{$('#delbox').hidden=false;$('#bdel').hidden=true});
+$('#bdelno').addEventListener('click',()=>{$('#delbox').hidden=true;$('#bdel').hidden=false});
+$('#bdelok').addEventListener('click',async()=>{
+ $('#delbox').hidden=true;try{const{error}=await sb.from('months').delete().eq('month',cur);if(error)throw error;delete months[cur];dirty=false;const ids=sortedIds();if(ids.length)select(ids[ids.length-1]);else{cur=null;draft=null;renderMonthSel();renderForm()}}catch(e){msg('Nepavyko ištrinti.')}
+});
+
+/* ---------- statistics ---------- */
+const years=()=>[...new Set(sortedIds().map(id=>id.slice(0,4)))].reverse();
+function period(){const y=$('#ysel').value;const ids=sortedIds();return y==='visi'?ids:y==='all'?ids.slice(-24):ids.filter(id=>id.startsWith(y))}
+function names(ids){const s=[];for(const id of ids)for(const l of months[id].lines)if(!isInfo(l)&&!s.includes(l.name))s.push(l.name);return s}
+function renderStats(){
+ const ys=years(),prev=$('#ysel').value;
+ $('#ysel').innerHTML=ys.map(y=>`<option value="${esc(y)}">${esc(y)} m.</option>`).join('')+'<option value="all">Paskutiniai 24 mėn.</option><option value="visi">Visas laikotarpis</option>';
+ if(prev&&[...$('#ysel').options].some(o=>o.value===prev))$('#ysel').value=prev;
+ buildColors();const ids=period();
+ if(!ids.length){$('#kpis').innerHTML='<p class="empty">Statistika atsiras, kai išsaugosite bent vieną mėnesį.</p>';['#leg1','#shares','#ytab'].forEach(s=>$(s).innerHTML='');$('#c1').innerHTML='';$('#c2').innerHTML='';return}
+ const tots=ids.map(id=>({id,t:total(months[id])})),sum=r2(tots.reduce((s,x)=>s+x.t,0));
+ const mx=tots.reduce((a,b)=>b.t>a.t?b:a),mn=tots.reduce((a,b)=>b.t<a.t?b:a);
+ $('#kpis').innerHTML=[[eur(sum),`Iš viso (${ids.length} mėn.)`],[eur(r2(sum/ids.length)),'Vidutiniškai per mėnesį'],[eur(mx.t),'Brangiausias: '+mLabel(mx.id)],[eur(mn.t),'Pigiausias: '+mLabel(mn.id)]].map(([v,l])=>`<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join('');
+ const ns=names(ids);
+ $('#leg1').innerHTML=ns.map(n=>`<span><span class="dot" style="background:${colorOf(n)}"></span>${esc(n)}</span>`).join('');
+ const sh=ns.map(n=>({n,v:r2(ids.reduce((s,id)=>s+months[id].lines.filter(l=>l.name===n).reduce((a,l)=>a+fin(l),0),0))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+ const top=sh[0]?sh[0].v:1;
+ $('#shares').innerHTML=sh.map(x=>`<div class="share"><span>${esc(x.n)} <span class="note">${sum?Math.round(x.v/sum*100):0}%</span></span><div class="t" style="width:${x.v/top*100}%;background:${colorOf(x.n)}"></div><span class="num">${esc(eur(x.v))}</span></div>`).join('');
+ const mt=[...new Set(ids.flatMap(id=>months[id].lines.filter(l=>l.kind==='meter').map(l=>l.name)))],cs=$('#csel').value;
+ $('#csel').innerHTML=mt.map(n=>`<option>${esc(n)}</option>`).join('');if(mt.includes(cs))$('#csel').value=cs;
+ const all=sortedIds(),yl=[...new Set(all.map(i=>i.slice(0,4)))],an=names(all);
+ $('#ytab').innerHTML=`<table><thead><tr><th>Metai</th>${an.map(n=>`<th class="n">${esc(n)}</th>`).join('')}<th class="n">Iš viso</th><th class="n">Vid. per mėn.</th></tr></thead><tbody>${yl.map(y=>{const yi=all.filter(i=>i.startsWith(y));const t=r2(yi.reduce((s,i)=>s+total(months[i]),0));return `<tr><td>${esc(y)} <span class="note">(${yi.length} mėn.)</span></td>${an.map(n=>`<td class="n">${esc(eur(r2(yi.reduce((s,i)=>s+months[i].lines.filter(l=>l.name===n).reduce((a,l)=>a+fin(l),0),0))))}</td>`).join('')}<td class="n"><b>${esc(eur(t))}</b></td><td class="n">${esc(eur(r2(t/yi.length)))}</td></tr>`}).join('')}</tbody></table>`;
+ const ya=yl.map(y=>{const yi=all.filter(i=>i.startsWith(y));return{y,n:yi.length,v:r2(yi.reduce((s,i)=>s+total(months[i]),0)/yi.length)}}),ymax=Math.max(...ya.map(x=>x.v),1);
+ $('#ybars').innerHTML=ya.map(x=>`<div class="share"><span>${esc(x.y)} m. <span class="note">${x.n} mėn.</span></span><div class="t" style="width:${x.v/ymax*100}%;background:var(--teal)"></div><span class="num">${esc(eur(x.v))}</span></div>`).join('');
+ draw1();draw2();
+}
+function niceMax(v){if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+function axes(W,H,L,R,T,B,max,fmtY){let g='';for(let k=0;k<=4;k++){const v=max*k/4,y=H-B-(H-T-B)*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mute)">${esc(fmtY(v))}</text>`}return g}
+function xlab(id,i,ids,x,H,B,bw){const[y,m]=id.split('-');if(ids.length>36)return m==='01'||i===0?`<line x1="${x}" x2="${x}" y1="${H-B}" y2="${H-B+5}" stroke="var(--mute)"/><text x="${x}" y="${H-B+18}" text-anchor="${i===0?'start':'middle'}" font-size="11" fill="var(--mute)">${esc(bw<4&&+y%2&&i!==0?'':y)}</text>`:'';if(bw<22&&i%2)return'';const yr=i===0||m==='01'?`<text x="${x}" y="${H-B+30}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(y)}</text>`:'';return `<text x="${x}" y="${H-B+16}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(bw<30?m:MS[+m-1])}</text>`+yr}
+function draw1(){
+ const s=$('#c1'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const ids=period();if(!ids.length){s.innerHTML='';return}
+ const L=W<520?40:56,R=8,T=20,B=38,max=niceMax(Math.max(...ids.map(id=>total(months[id])))),n=ids.length,slot=(W-L-R)/n,bw=Math.min(56,slot*.7),sc=(H-T-B)/max;
+ let g=axes(W,H,L,R,T,B,max,v=>Math.round(v)+(W<520?'':' €'));
+ ids.forEach((id,i)=>{const x=L+slot*i+slot/2;let y=H-B;for(const l of months[id].lines){const v=fin(l);if(v<=0)continue;const h=v*sc;y-=h;g+=`<rect x="${x-bw/2}" y="${y}" width="${bw}" height="${Math.max(h-1,0.5)}" fill="${colorOf(l.name)}"><title>${esc(mLabel(id)+' · '+l.name+': '+eur(v))}</title></rect>`}
+  if(bw>=34&&n<=36)g+=`<text x="${x}" y="${y-5}" text-anchor="middle" font-size="11" fill="var(--ink)">${esc(Math.round(total(months[id])))}</text>`;g+=xlab(id,i,ids,x,H,B,bw)});
+ s.innerHTML=g;
+}
+function draw2(){
+ const s=$('#c2'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const n=$('#csel').value,ids=period();if(!n||!ids.length){s.innerHTML='';return}
+ const pts=ids.map(id=>{const l=months[id].lines.find(x=>x.name===n&&x.kind==='meter');return{id,q:l?qty(l):null,u:l?l.unit:'',seg:l?(l.meters||[]).map((m,j)=>({k:mLab(m,j),v:m.to!=null&&m.from!=null?r3(m.to-m.from):0})):[]}});const unit=(pts.find(p=>p.u)||{}).u||'';
+ const keys=[...new Set(pts.flatMap(p=>p.seg.map(x=>x.k)))],multi=keys.length>1,OP=[1,.55,.3,.75,.4];
+ $('#leg2').innerHTML=multi?keys.map((k,i)=>`<span><span class="dot" style="background:${colorOf(n)};opacity:${OP[i%5]}"></span>${esc(k)}</span>`).join(''):'';
+ const L=W<520?40:56,R=8,T=20,B=38,max=niceMax(Math.max(1,...pts.map(p=>p.q||0))),slot=(W-L-R)/ids.length,bw=Math.min(56,slot*.6),sc=(H-T-B)/max;
+ let g=axes(W,H,L,R,T,B,max,v=>fq(r3(v)));
+ pts.forEach((p,i)=>{const x=L+slot*i+slot/2;if(p.q!=null){const h=p.q*sc;if(multi){let y=H-B;p.seg.forEach(sg=>{const hh=sg.v*sc;y-=hh;g+=`<rect x="${x-bw/2}" y="${y}" width="${bw}" height="${Math.max(hh-1,0.5)}" fill="${colorOf(n)}" fill-opacity="${OP[keys.indexOf(sg.k)%5]}"><title>${esc(mLabel(p.id)+' · '+sg.k+': '+fq(sg.v)+' '+unit)}</title></rect>`})}else g+=`<rect x="${x-bw/2}" y="${H-B-h}" width="${bw}" height="${Math.max(h,0.5)}" rx="2" fill="${colorOf(n)}"><title>${esc(mLabel(p.id)+': '+fq(p.q)+' '+unit)}</title></rect>`;if(bw>=30)g+=`<text x="${x}" y="${H-B-h-5}" text-anchor="middle" font-size="11" fill="var(--ink)">${esc(fq(p.q))}</text>`}g+=xlab(p.id,i,ids,x,H,B,bw)});
+ g+=`<text x="${L}" y="12" font-size="11" fill="var(--mute)">${esc(unit)}</text>`;s.innerHTML=g;
+}
+$('#ysel').addEventListener('change',renderStats);$('#csel').addEventListener('change',draw2);
+const ro1=new ResizeObserver(draw1);ro1.observe($('#c1'));const ro2=new ResizeObserver(draw2);ro2.observe($('#c2'));
+
+/* ---------- history ---------- */
+function renderHist(){
+ buildColors();const ids=sortedIds().reverse();if(!ids.length){$('#htab').innerHTML='<p class="empty">Istorija tuščia.</p>';return}
+ const ns=names(ids);
+ $('#htab').innerHTML=`<table><thead><tr><th>Mėnuo</th>${ns.map(n=>`<th class="n">${esc(n)}</th>`).join('')}<th class="n">Iš viso</th><th class="n">Pokytis</th></tr></thead><tbody>${ids.map(id=>{const t=total(months[id]),p=months[prevId(id)],d=p?r2(t-total(p)):null;return `<tr class="click" data-id="${esc(id)}"><td>${esc(mLabel(id))}</td>${ns.map(n=>{const ls=months[id].lines.filter(l=>l.name===n);return `<td class="n">${ls.length?esc(eur(r2(ls.reduce((a,l)=>a+fin(l),0)))):''}</td>`}).join('')}<td class="n"><b>${esc(eur(t))}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':esc((d>0?'+':'')+eur(d))}</td></tr>`}).join('')}</tbody></table>`;
+}
+$('#htab').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;if(dirty){msg('Pirmiausia išsaugokite arba atšaukite pakeitimus.');return}select(tr.dataset.id);location.hash='ivedimas'});
+$('#bcsv').addEventListener('click',async()=>{
+ const rows=[['Mėnuo','Paslauga','Kiekis','Vienetai','Tarifas','Mėn. mokestis','Apskaičiuota','Sumokėta']];
+ for(const id of sortedIds())for(const l of months[id].lines)rows.push([id,l.name,l.kind==='meter'?fv(qty(l))+(l.meters&&l.meters.length>1?' ('+l.meters.map((m,j)=>mLab(m,j)+' '+fv(m.to!=null&&m.from!=null?r3(m.to-m.from):null)).join(', ')+')':''):'',l.unit||'',fv(l.rate),fv(l.fee),fv(calc(l)),fv(fin(l))]);
+ const csv=rows.map(r=>r.map(c=>/[;"\n]/.test(c)?'"'+String(c).replace(/"/g,'""')+'"':c).join(';')).join('\n');
+ try{await navigator.clipboard.writeText(csv);$('#csvst').textContent='Nukopijuota – įklijuokite į Excel.'}catch(e){$('#csvst').textContent='Nepavyko nukopijuoti.'}
+});
+
+/* ---------- Supabase ---------- */
+const SB_URL='https://legirrbpybaeiemdeubv.supabase.co',SB_KEY='sb_publishable_KLnJgWt-n7W-EdnDeJL7CA_413MTqi_';
+let sb=null,user=null;
+function renderAll(){renderMonthSel();renderSlip();updSave();if($('#v-statistika').classList.contains('on'))renderStats();if($('#v-istorija').classList.contains('on'))renderHist()}
+function showApp(on){$('#login').hidden=on;$('main').hidden=!on;$('nav').hidden=!on;$('#who').hidden=!on;if(on)$('#whoem').textContent=user.email||''}
+async function loadAll(){
+ msg('Kraunami duomenys…');
+ const{data,error}=await sb.from('months').select('month,lines,note,source').order('month').limit(2000);
+ if(error){msg('Nepavyko įkelti duomenų: '+error.message);return}
+ months={};for(const r of data)months[r.month]={month:r.month,lines:r.lines||[],note:r.note||'',source:r.source};
+ if(!data.length)msg('Duomenų dar nėra. Spauskite „+ Naujas mėnuo“.');else msg('');
+ const ids=sortedIds();cur=ids[ids.length-1]||null;draft=cur?clone(months[cur]):null;dirty=false;
+ renderForm();renderAll();route();
+}
+$('#lform').addEventListener('submit',async e=>{
+ e.preventDefault();const em=$('#lem').value.trim(),pw=$('#lpw').value,st=$('#lst');
+ if(!sb){st.textContent='Nepavyko įkelti Supabase bibliotekos.';return}
+ st.textContent='Jungiamasi…';
+ const reg=e.submitter&&e.submitter.id==='lreg';
+ const{data,error}=reg?await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.href.split('#')[0]}}):await sb.auth.signInWithPassword({email:em,password:pw});
+ if(error){st.textContent=error.message==='Invalid login credentials'?'Neteisingas el. paštas arba slaptažodis.':error.message;return}
+ if(reg&&!data.session){st.textContent='Paskyra sukurta. Patvirtinkite el. laišką arba praneškite Claude – paskyrą patvirtins ir priskirs duomenis.';return}
+ st.textContent='';
+});
+$('#logout').addEventListener('click',async()=>{await sb.auth.signOut()});
+if(window.supabase&&window.supabase.createClient){
+ sb=window.supabase.createClient(SB_URL,SB_KEY);
+ sb.auth.onAuthStateChange((ev,session)=>{
+  const u=session?session.user:null;
+  if(u&&(!user||user.id!==u.id)){user=u;showApp(true);setTimeout(loadAll,0)}
+  else if(!u){user=null;months={};cur=null;draft=null;showApp(false)}
+ });
+}else{$('#lst').textContent='Nepavyko įkelti Supabase bibliotekos. Patikrinkite interneto ryšį.'}
+route();showApp(false);
+}
+</script>
+</body></html>
