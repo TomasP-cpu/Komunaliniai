@@ -105,7 +105,7 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--soft)}
   <span id="newbox" hidden><select id="newy" aria-label="Metai"></select> <select id="newmm" aria-label="Mėnuo"></select> <button id="bnewok" class="pri">Sukurti</button> <button class="ghost" id="bnewx">Atšaukti</button></span>
   <button class="pri" id="bsaveT" hidden>Išsaugoti</button><button id="bundoT" hidden>Atšaukti pakeitimus</button>
   <span style="flex:1"></span>
-  <button id="bpdf" title="Spauskite arba įmeskite PDF failą ant mygtuko">Įkelti šilumos pranešimą (PDF) <span class="note">arba įmeskite čia</span></button><input type="file" id="fpdf" accept="application/pdf,.pdf" hidden>
+  <button id="bpdf" title="„Širvintų šilumos“ pranešimas arba „Ignitis“ elektros sąskaita. Spauskite arba įmeskite PDF ant mygtuko (galima kelis iš karto).">Įkelti sąskaitą (PDF) <span class="note">arba įmeskite čia</span></button><input type="file" id="fpdf" accept="application/pdf,.pdf" multiple hidden>
  </div>
  <div class="note" id="pdfst" style="margin:-8px 0 16px"></div>
  <div class="grid">
@@ -309,13 +309,31 @@ function parseBill(txt){
  const rd=txt.match(/Vieta\s+Nuo\s+Iki\s+Skirt\.?\s+\d+\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)/);
  if(rd){out.kv_nuo=N(rd[1]);out.kv_iki=N(rd[2])}
  return out}
-$('#fpdf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)handlePdf(f)});
+$('#fpdf').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)handlePdfs(fs)});
 {const bp=$('#bpdf');let dc=0;
  bp.addEventListener('dragenter',e=>{e.preventDefault();dc++;bp.classList.add('drop')});
  bp.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'});
  bp.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;bp.classList.remove('drop')}});
- bp.addEventListener('drop',e=>{e.preventDefault();dc=0;bp.classList.remove('drop');const f=[...(e.dataTransfer.files||[])].find(x=>/pdf$/i.test(x.type)||/\.pdf$/i.test(x.name));if(f)handlePdf(f);else $('#pdfst').textContent='Įmeskite PDF failą.'});
+ bp.addEventListener('drop',e=>{e.preventDefault();dc=0;bp.classList.remove('drop');const f=[...(e.dataTransfer.files||[])].find(x=>/pdf$/i.test(x.type)||/\.pdf$/i.test(x.name));if(f)handlePdfs([...e.dataTransfer.files].filter(x=>/pdf$/i.test(x.type)||/\.pdf$/i.test(x.name)));else $('#pdfst').textContent='Įmeskite PDF failą.'});
  addEventListener('dragover',e=>{if(e.target!==bp&&!bp.contains(e.target))e.preventDefault()});addEventListener('drop',e=>{if(e.target!==bp&&!bp.contains(e.target))e.preventDefault()});}
+function parseIgnitis(txt){
+ const N=s=>s==null?null:parseFloat(String(s).replace(/\s/g,'').replace(',','.'));
+ const GM={sausio:1,vasario:2,kovo:3,'balandžio':4,'gegužės':5,'birželio':6,liepos:7,'rugpjūčio':8,'rugsėjo':9,spalio:10,'lapkričio':11,'gruodžio':12};
+ const out={menuo:null,zones:[]};
+ let m=txt.match(/už\s+(\d{4})\s*m\.\s*(\S+)\s+mėnes/i);
+ if(m&&GM[m[2].toLowerCase()])out.menuo=m[1]+'-'+String(GM[m[2].toLowerCase()]).padStart(2,'0');
+ else if((m=txt.match(/Už\s+(\d{4})-(\d{2})\s+laikotarp/)))out.menuo=m[1]+'-'+m[2];
+ const i0=txt.search(/Rodmenys nuo\s*-\s*iki/i);const sec=i0>=0?txt.slice(i0):txt;
+ const re=/([A-ZĄČĘĖĮŠŲŪŽa-ząčęėįšųūž ]*skalė)\s+([\d ]+?)\s*-\s*([\d ]+?)\s+(\d+,\d+)\s+(-?\d+,\d{2})\s*€/g;let z;
+ while((z=re.exec(sec))){
+  const from=N(z[2]),toks=z[3].trim().split(/\s+/);let to=null,q=null;
+  for(let k=1;k<toks.length;k++){const t=N(toks.slice(0,k).join('')),qq=N(toks.slice(k).join(''));if(Math.abs(t-from-qq)<0.001){to=t;q=qq;break}}
+  if(to==null&&toks.length>=2){to=N(toks.slice(0,-1).join(''));q=N(toks[toks.length-1])}
+  out.zones.push({label:z[1].trim().replace(/\s*skalė$/i,'').replace(/^Vienos laiko zonos$/i,''),from,to,qty:q,rate:N(z[4]),sum:N(z[5])})}
+ m=sec.match(/Mėnesio mokestis\s+(-?\d+,\d{2})\s*€/);out.fee=m?N(m[1]):null;
+ m=sec.match(/Iš viso už elektrą[^\d-]*(-?\d+,\d{2})\s*€/);out.total=m?N(m[1]):null;
+ return out}
+async function handlePdfs(fs){const st=$('#pdfst'),res=[];for(const f of fs){await handlePdf(f);res.push(st.textContent)}st.textContent=res.join(' ')}
 async function handlePdf(f){
  const st=$('#pdfst');
  if(typeof pdfjsLib==='undefined'){st.textContent='Nepavyko įkelti PDF skaitytuvo. Pabandykite perkrauti puslapį.';return}
@@ -323,9 +341,28 @@ async function handlePdf(f){
  try{
   const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let txt='';
   for(let p=1;p<=Math.min(pdf.numPages,2);p++){const c=await (await pdf.getPage(p)).getTextContent();txt+=c.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('')+'\n'}
-  applyBill(parseBill(txt),st);
+  if(/ignitis/i.test(txt)&&/Rodmenys nuo\s*-\s*iki/i.test(txt))applyIgnitis(parseIgnitis(txt),st);
+  else if(/Pradžios likutis/.test(txt))applyBill(parseBill(txt),st);
+  else st.textContent=`„${f.name}“: neatpažinta sąskaita (tinka „Širvintų šilumos“ pranešimas arba „Ignitis“ elektros sąskaita).`;
  }catch(err){st.textContent='Nepavyko perskaityti pranešimo'+(err&&err.message?': '+err.message:'.')}
  $('#bpdf').disabled=false;
+}
+function applyIgnitis(r,st){
+ const id=r&&/^\d{4}-\d{2}$/.test(r.menuo||'')?r.menuo:null;
+ if(!id||!r.zones.length){st.textContent='Nepavyko atpažinti „Ignitis“ sąskaitos laikotarpio ar rodmenų. Įveskite ranka.';return}
+ if(dirty&&cur!==id){st.textContent=`„Ignitis“ sąskaita už ${mGen(id)}. Pirmiausia išsaugokite arba atšaukite dabartinio mėnesio pakeitimus.`;return}
+ if(cur!==id){if(months[id])select(id);else newMonth(id)}
+ let l=draft.lines.find(x=>x.name==='Elektra');
+ if(!l){l={name:'Elektra',kind:'meter',unit:'kWh',group:'Ignitis',extraLabel:'Bendrų patalpų elektra',extra:null,meters:[],rate:null,fee:null,amount:null,paid:null};draft.lines.splice(1,0,l)}
+ l.kind='meter';l.unit=l.unit||'kWh';l.group=l.group||'Ignitis';
+ const old=l.meters||[];l.meters=r.zones.map((z,j)=>({label:z.label||(old[j]&&old[j].label)||'',from:z.from,to:z.to}));
+ const q=r.zones.reduce((a,z)=>a+(z.qty||0),0),zs=r.zones.reduce((a,z)=>a+(z.sum||0),0);
+ l.rate=r.zones.length===1?r.zones[0].rate:(q?Math.round(zs/q*1e5)/1e5:null);
+ if(r.fee!=null)l.fee=r.fee;l.paid=null;
+ const bc=(qty(l)||0)*(l.rate||0)+(l.fee||0);
+ if(r.total!=null&&Math.abs(bc-r.total)>0.02)l.paid=r2(r.total+(l.extra||0));
+ dirty=true;renderMonthSel();renderForm();
+ st.textContent=`Įkelta „Ignitis“: ${mLabel(id)} – elektra ${r.zones.map(z=>(z.label?z.label+' ':'')+fq(z.from)+'–'+fq(z.to)).join(', ')} (${fq(q)} kWh), ${fv(l.rate)} €/kWh, mėn. mokestis ${eur(l.fee)}`+(r.total!=null?`, sąskaitoje iš viso ${eur(r.total)}`:'')+'. Patikrinkite ir spauskite „Išsaugoti“.';
 }
 function applyBill(r,st){
  const n=k=>num(r&&r[k]);const id=r&&/^\d{4}-\d{2}$/.test(r.menuo||'')?r.menuo:null;
