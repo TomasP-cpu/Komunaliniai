@@ -197,7 +197,9 @@ function renderForm(){
  const has=!!draft;['#actions','#notewrap','#savebar'].forEach(s=>$(s).hidden=!has);
  if(!has){$('#form').innerHTML='<p class="empty">Dar neįvestas nė vienas mėnuo. Spauskite „+ Naujas mėnuo“.</p>';renderSlip();return}
  buildColors();
+ sortLines(draft);let ssDone=false;
  $('#form').innerHTML=draft.lines.map((l,i)=>{
+  if(isSSfixed(l)){if(ssDone)return'';ssDone=true;return ssCard()}
   const op=openLines.has(i),sum=lineSummary(l);
   const head=`<div class="lhead"><input class="nm" data-li="${i}" data-f="name" value="${esc(l.name)}" aria-label="Paslaugos pavadinimas"><button class="x more" data-li="${i}" data-act="more" aria-expanded="${op}" aria-label="Daugiau nustatymų" title="Tarifas, mokestis, vienetai, sąskaita">⋯</button><button class="x" data-li="${i}" data-act="rmline" aria-label="Pašalinti paslaugą">×</button></div>${!op&&sum?`<div class="note lsum">${esc(sum)}</div>`:''}`;
   let body='',more='';
@@ -221,8 +223,19 @@ const kindSel=(l,i)=>`<select data-li="${i}" data-f="kind" aria-label="Skaičiav
 function lineSummary(l){const g=(l.group||'').trim();if(l.kind!=='meter')return g;if(isInfo(l))return['tik rodmenys',g].filter(Boolean).join(' · ');const t=[];if(l.rate!=null)t.push(fv(l.rate)+' €/'+(l.unit||'vnt.'));if(l.fee)t.push(fv(l.fee)+' €/mėn.');return [t.join(' + '),g].filter(Boolean).join(' · ')}
 let openLines=new Set();
 const grp=(l,i)=>`<label>Sąskaita<input data-li="${i}" data-f="group" value="${esc(l.group||'')}" placeholder="pvz. Širvintų šiluma" list="groups"></label>`;
+const isSSfixed=l=>l.kind==='fixed'&&(l.group||'').trim()===SS;
+const LORD=['Šaltas vanduo','Karštas vanduo','Dujos','Elektra'],SORD=['Šiluma ir karštas vanduo','Komunalinės atliekos','Komunalinės paslaugos'];
+const lrank=l=>{const k=LORD.indexOf(l.name);return k>=0?k:isSSfixed(l)?20:10};
+function sortLines(d){const so=n=>{const k=SORD.indexOf(n);return k<0?9:k};d.lines=d.lines.map((l,i)=>[l,i]).sort((a,b)=>lrank(a[0])-lrank(b[0])||(isSSfixed(a[0])?so(a[0].name)-so(b[0].name):0)||a[1]-b[1]).map(x=>x[0])}
+function ssCard(){
+ const idx=draft.lines.map((l,i)=>isSSfixed(l)?i:-1).filter(i=>i>=0),op=openLines.has('ss');
+ const flds=idx.map(i=>{const l=draft.lines[i];return `<label>${esc(l.name)}, €<input inputmode="decimal" data-li="${i}" data-f="amount" value="${esc(fv(l.amount))}"></label>`}).join('');
+ const more=op?`<div class="moreBox"><div class="note" style="margin:8px 0 4px">Faktiškai sumokėta (jei kitokia nei sąskaitoje)</div><div class="fields">${idx.map(i=>{const l=draft.lines[i];return `<label>${esc(l.name)}, €<input inputmode="decimal" data-li="${i}" data-f="paid" value="${esc(fv(l.paid))}" placeholder="jei kitokia"></label>`}).join('')}</div><div class="bar" style="margin:10px 0 0;gap:4px">${idx.map(i=>`<button class="ghost" data-li="${i}" data-act="rmline" style="color:var(--mute)">− Pašalinti „${esc(draft.lines[i].name)}“</button>`).join('')}</div></div>`:'';
+ return `<div class="line" style="border-left-color:${colorOf(draft.lines[idx[0]].name)}"><div class="lhead"><b style="flex:1 1 200px;font-size:17px;padding:8px 2px">${esc(SS)}</b><button class="x more" data-act="more" data-ss="1" aria-expanded="${op}" aria-label="Daugiau nustatymų" title="Faktiškai sumokėta, eilučių šalinimas">⋯</button></div><div class="note lsum">Pranešimo sumos – įkelkite PDF arba įveskite ranka</div><div class="fields">${flds}</div>${more}<div class="lfoot"><span class="note">Iš viso pagal pranešimą<br><b data-o="ss"></b></span></div></div>`;
+}
 function updOut(){
  if(!draft)return;
+ {const o=document.querySelector('[data-o="ss"]');if(o)o.textContent=eur(r2(draft.lines.filter(isSSfixed).reduce((a,l)=>a+fin(l),0)))}
  draft.lines.forEach((l,i)=>{
   const c=document.querySelector(`[data-o="c${i}"]`);if(c)c.textContent=isInfo(l)?`tik rodmenys: ${fq(qty(l))} ${l.unit||''}`:(l.extra?`${eur(calc(l))} (sąskaita ${eur(r2(calc(l)-l.extra))} + ${(l.extraLabel||'papildomai').toLowerCase()} ${eur(l.extra)})`:eur(calc(l))+(l.kind==='meter'?` (${fq(qty(l))} ${l.unit||'vnt.'})`:''));
   (l.meters||[]).forEach((m,j)=>{const q=document.querySelector(`[data-o="q${i}_${j}"]`);if(q)q.textContent=m.to!=null&&m.from!=null?`= ${fq(r3(m.to-m.from))} ${l.unit||''}`:''});
@@ -262,7 +275,7 @@ $('#form').addEventListener('change',e=>{const el=e.target;if(el.dataset.f==='ki
 $('#form').addEventListener('click',e=>{
  const b=e.target.closest('button[data-act]');if(!b)return;const i=+b.dataset.li,l=draft.lines[i];
  if(b.dataset.act==='rmline')draft.lines.splice(i,1);
- if(b.dataset.act==='more'){openLines.has(i)?openLines.delete(i):openLines.add(i);renderForm();return}
+ if(b.dataset.act==='more'){const k=b.dataset.ss?'ss':i;openLines.has(k)?openLines.delete(k):openLines.add(k);renderForm();return}
  if(b.dataset.act==='rmline'){openLines=new Set()}
  if(b.dataset.act==='addextra'){l.extraLabel=/elektr/i.test(l.name)?'Bendrų patalpų elektra':'Papildomas mokestis';l.extra=null}
  if(b.dataset.act==='rmextra'){delete l.extraLabel;delete l.extra}
