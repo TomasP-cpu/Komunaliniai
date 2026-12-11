@@ -224,7 +224,7 @@ const grp=(l,i)=>`<label>Sąskaita<input data-li="${i}" data-f="group" value="${
 function updOut(){
  if(!draft)return;
  draft.lines.forEach((l,i)=>{
-  const c=document.querySelector(`[data-o="c${i}"]`);if(c)c.textContent=isInfo(l)?`tik rodmenys: ${fq(qty(l))} ${l.unit||''}`:eur(calc(l))+(l.kind==='meter'?` (${fq(qty(l))} ${l.unit||'vnt.'})`:'')+(l.extra?` · įsk. ${(l.extraLabel||'papildomai').toLowerCase()} ${eur(l.extra)}`:'');
+  const c=document.querySelector(`[data-o="c${i}"]`);if(c)c.textContent=isInfo(l)?`tik rodmenys: ${fq(qty(l))} ${l.unit||''}`:(l.extra?`${eur(calc(l))} (sąskaita ${eur(r2(calc(l)-l.extra))} + ${(l.extraLabel||'papildomai').toLowerCase()} ${eur(l.extra)})`:eur(calc(l))+(l.kind==='meter'?` (${fq(qty(l))} ${l.unit||'vnt.'})`:''));
   (l.meters||[]).forEach((m,j)=>{const q=document.querySelector(`[data-o="q${i}_${j}"]`);if(q)q.textContent=m.to!=null&&m.from!=null?`= ${fq(r3(m.to-m.from))} ${l.unit||''}`:''});
  });
  renderSlip();updSave();
