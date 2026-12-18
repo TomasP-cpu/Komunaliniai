@@ -47,6 +47,8 @@ button.x{border:0;background:none;color:var(--mute);font-size:22px;padding:0 10p
 .lhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .lhead .nm{flex:1 1 200px;font-weight:600}
 #bpdf{border-style:dashed}#bpdf.drop{background:var(--soft);border-color:var(--teal);outline:2px solid var(--teal)}
+.cmpbox{border:1px solid var(--rule);border-radius:12px;padding:16px 18px;margin-bottom:24px;background:var(--card)}
+.cmpbox td.up,.cmpbox td.dn{font-weight:600}
 .x.more{font-size:20px;letter-spacing:1px;border-radius:8px}.x.more[aria-expanded=true]{background:var(--soft);color:var(--teal)}
 .lsum{margin:4px 0 0 2px}.moreBox{margin-top:12px;padding:4px 12px 12px;border-radius:10px;background:var(--soft)}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px}
@@ -73,7 +75,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left}
 th{font-weight:600;color:var(--mute);font-size:13px}
 td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--soft)}
+tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--soft)}tbody tr.sel{background:var(--soft)}
 .scroll{overflow-x:auto}
 .empty{padding:40px 0;color:var(--mute)}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.slip{position:static;order:-1}}
@@ -147,7 +149,13 @@ tbody tr.click{cursor:pointer}tbody tr.click:hover{background:var(--soft)}
 </section>
 
 <section class="view" id="v-istorija">
- <div class="bar"><button id="bcsv">Kopijuoti kaip CSV</button><span class="note" id="csvst"></span></div>
+ <div class="bar"><button class="pri" id="bcmp" aria-expanded="false">Palyginti mėnesius</button><button id="bcsv">Kopijuoti kaip CSV</button><span class="note" id="csvst"></span></div>
+ <div id="cmp" hidden class="cmpbox">
+  <div class="bar"><select id="cmpa" aria-label="Pirmas mėnuo"></select><span class="note">su</span><select id="cmpb" aria-label="Antras mėnuo"></select><button class="ghost" id="cmpprev">Tas pats mėnuo pernai</button></div>
+  <div class="scroll" id="cmptab"></div>
+  <h2 style="font-size:17px;margin:22px 0 8px" id="cmpyh"></h2>
+  <div class="scroll" id="cmpyears"></div>
+ </div>
  <div class="scroll" id="htab"></div>
 </section>
 </div></main>
@@ -475,10 +483,40 @@ async function loadTemps(){
   temps=t;try{localStorage.setItem('kt_temps',JSON.stringify({day,t}))}catch(_){}
  }catch(_){}
 }
+/* ---------- palyginimas ---------- */
+function mStats(id){const mo=months[id],r={};if(!mo)return r;for(const l of mo.lines){const e=r[l.name]||(r[l.name]={v:0,q:null,u:l.unit||'',info:true});if(!isInfo(l)){e.v=r2(e.v+fin(l));e.info=false}if(l.kind==='meter'){const q=qty(l);if(q!=null)e.q=r3((e.q||0)+q)}}return r}
+const sameLastYear=id=>(+id.slice(0,4)-1)+id.slice(4);
+function dcell(a,b,unit){if(a==null||b==null)return '<td class="n"></td>';const d=a-b,cls=d>0.004?'up':d<-0.004?'dn':'';const pc=b?` <span class="note">(${d>0?'+':''}${Math.round(d/b*100)} %)</span>`:'';return `<td class="n ${cls}">${d>0?'+':''}${esc(unit?fq(r3(d))+' '+unit:eur(r2(d)))}${pc}</td>`}
+function renderCmp(){
+ const ids=sortedIds().slice().reverse();if(!ids.length){$('#cmptab').innerHTML='<p class="empty">Nėra mėnesių.</p>';return}
+ let a=$('#cmpa').value,b=$('#cmpb').value;
+ if(!months[a])a=ids[0];if(!months[b])b=months[sameLastYear(a)]?sameLastYear(a):(ids[1]||ids[0]);
+ const opt=sel=>ids.map(id=>`<option value="${esc(id)}"${id===sel?' selected':''}>${esc(mLabel(id))}</option>`).join('');
+ $('#cmpa').innerHTML=opt(a);$('#cmpb').innerHTML=opt(b);
+ const A=mStats(a),B=mStats(b),names=[...new Set([...Object.keys(A),...Object.keys(B)])].sort((x,y)=>{const rx=lrank({name:x,kind:'fixed',group:(x===HEATN||SORD.includes(x))?SS:''}),ry=lrank({name:y,kind:'fixed',group:(y===HEATN||SORD.includes(y))?SS:''});return rx-ry});
+ const cell=(e,unit)=>e?(e.info?(e.q!=null?esc(fq(e.q)+' '+e.u):'–'):esc(eur(e.v))+(e.q!=null?` <span class="note">${esc(fq(e.q)+' '+e.u)}</span>`:'')):'–';
+ let rows=names.map(n=>{const x=A[n],y=B[n];
+  return `<tr><td>${esc(n)}</td><td class="n">${cell(x)}</td><td class="n">${cell(y)}</td>${x&&y&&!x.info&&!y.info?dcell(x.v,y.v):'<td class="n"></td>'}${x&&y&&x.q!=null&&y.q!=null?dcell(x.q,y.q,x.u):'<td class="n"></td>'}</tr>`}).join('');
+ const ta=total(months[a]),tb=total(months[b]);
+ rows+=`<tr><td><b>Iš viso</b></td><td class="n"><b>${esc(eur(ta))}</b></td><td class="n"><b>${esc(eur(tb))}</b></td>${dcell(ta,tb)}<td class="n"></td></tr>`;
+ if(temps[a]!=null||temps[b]!=null)rows+=`<tr><td>Vid. temperatūra</td><td class="n">${temps[a]!=null?esc(ftemp(temps[a])):'–'}</td><td class="n">${temps[b]!=null?esc(ftemp(temps[b])):'–'}</td>${temps[a]!=null&&temps[b]!=null?`<td class="n">${esc((temps[a]-temps[b]>0.04?'+':'')+ftemp(Math.round((temps[a]-temps[b])*10)/10))}</td>`:'<td></td>'}<td></td></tr>`;
+ $('#cmptab').innerHTML=`<table><thead><tr><th>Paslauga</th><th class="n">${esc(mLabel(a))}</th><th class="n">${esc(mLabel(b))}</th><th class="n">Skirtumas, €</th><th class="n">Skirtumas, kiekis</th></tr></thead><tbody>${rows}</tbody></table>`;
+ // tas pats kalendorinis mėnuo visais metais
+ const mm=a.slice(5),same=sortedIds().filter(id=>id.slice(5)===mm).reverse();
+ $('#cmpyh').textContent=`${MN[+mm-1][0].toUpperCase()+MN[+mm-1].slice(1)} visais metais`;
+ const yn=names.filter(n=>same.some(id=>{const e=mStats(id)[n];return e&&!e.info}));
+ $('#cmpyears').innerHTML=`<table><thead><tr><th>Metai</th>${yn.map(n=>`<th class="n">${esc(n)}</th>`).join('')}<th class="n">Iš viso</th><th class="n">Temp.</th></tr></thead><tbody>${same.map(id=>{const st=mStats(id);return `<tr class="click${id===a||id===b?' sel':''}" data-cmp="${esc(id)}"><td>${esc(id.slice(0,4))}</td>${yn.map(n=>`<td class="n">${st[n]&&!st[n].info?esc(eur(st[n].v)):''}</td>`).join('')}<td class="n"><b>${esc(eur(total(months[id])))}</b></td><td class="n">${temps[id]!=null?esc(ftemp(temps[id])):''}</td></tr>`}).join('')}</tbody></table><p class="note">Paspauskite eilutę – tie metai bus palyginti su pirmu pasirinktu mėnesiu (${esc(mLabel(a))}).</p>`;
+}
+$('#bcmp').addEventListener('click',()=>{const h=!$('#cmp').hidden;$('#cmp').hidden=h;$('#bcmp').setAttribute('aria-expanded',String(!h));if(!h)renderCmp()});
+$('#cmpa').addEventListener('change',()=>{const a=$('#cmpa').value;if(months[sameLastYear(a)])$('#cmpb').value=sameLastYear(a);renderCmp()});
+$('#cmpb').addEventListener('change',renderCmp);
+$('#cmpprev').addEventListener('click',()=>{const a=$('#cmpa').value;if(months[sameLastYear(a)]){$('#cmpb').innerHTML+='';$('#cmpb').value=sameLastYear(a);renderCmp()}});
+$('#cmpyears').addEventListener('click',e=>{const tr=e.target.closest('tr[data-cmp]');if(!tr||tr.dataset.cmp===$('#cmpa').value)return;$('#cmpb').value=tr.dataset.cmp;renderCmp()});
 function renderHist(){
  buildColors();const ids=sortedIds().reverse();if(!ids.length){$('#htab').innerHTML='<p class="empty">Istorija tuščia.</p>';return}
  const ns=names(ids);
  $('#htab').innerHTML=`<table><thead><tr><th>Mėnuo</th>${ns.map(n=>`<th class="n">${esc(n)}</th>`).join('')}<th class="n">Iš viso</th><th class="n">Pokytis</th></tr></thead><tbody>${ids.map(id=>{const t=total(months[id]),p=months[prevId(id)],d=p?r2(t-total(p)):null;return `<tr class="click" data-id="${esc(id)}"><td>${esc(mLabel(id))}</td>${ns.map(n=>{const ls=months[id].lines.filter(l=>l.name===n);return `<td class="n">${ls.length?esc(eur(r2(ls.reduce((a,l)=>a+fin(l),0)))):''}${ls.length&&n===HEATN&&temps[id]!=null?` <span class="note">(${esc(ftemp(temps[id]))})</span>`:''}</td>`}).join('')}<td class="n"><b>${esc(eur(t))}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':esc((d>0?'+':'')+eur(d))}</td></tr>`}).join('')}</tbody></table><p class="note">Skliausteliuose prie „Šiluma ir karštas vanduo“ – vidutinė mėnesio oro temperatūra Širvintose (Open-Meteo).</p>`;
+ if(!$('#cmp').hidden)renderCmp();
 }
 $('#htab').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;if(dirty){msg('Pirmiausia išsaugokite arba atšaukite pakeitimus.');return}select(tr.dataset.id);location.hash='ivedimas'});
 $('#bcsv').addEventListener('click',async()=>{
@@ -501,7 +539,7 @@ async function loadAll(){
  if(!data.length)msg('Duomenų dar nėra. Spauskite „+ Naujas mėnuo“.');else msg('');
  const ids=sortedIds();cur=ids[ids.length-1]||null;draft=cur?clone(months[cur]):null;dirty=false;
  renderForm();renderAll();route();
- loadTemps().then(()=>{if($('#v-istorija').classList.contains('on'))renderHist()});
+ loadTemps().then(()=>{if($('#v-istorija').classList.contains('on')){renderHist();if(!$('#cmp').hidden)renderCmp()}});
 }
 $('#lform').addEventListener('submit',async e=>{
  e.preventDefault();const em=$('#lem').value.trim(),pw=$('#lpw').value,st=$('#lst');
