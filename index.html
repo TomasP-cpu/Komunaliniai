@@ -460,10 +460,25 @@ $('#ysel').addEventListener('change',renderStats);$('#csel').addEventListener('c
 const ro1=new ResizeObserver(draw1);ro1.observe($('#c1'));const ro2=new ResizeObserver(draw2);ro2.observe($('#c2'));
 
 /* ---------- history ---------- */
+/* vidutinė mėnesio temperatūra Širvintose (Open-Meteo archyvas) */
+const HEATN='Šiluma ir karštas vanduo';let temps={};
+const ftemp=t=>(t<0?'−':'')+Math.abs(t).toLocaleString('lt-LT',{minimumFractionDigits:1,maximumFractionDigits:1})+' °C';
+async function loadTemps(){
+ const day=new Date().toISOString().slice(0,10);
+ try{const c=JSON.parse(localStorage.getItem('kt_temps')||'null');if(c&&c.day===day&&c.t){temps=c.t;return}}catch(_){}
+ const end=new Date(Date.now()-86400000).toISOString().slice(0,10);
+ try{
+  const r=await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=55.05&longitude=24.95&start_date=2014-01-01&end_date=${end}&daily=temperature_2m_mean&timezone=Europe%2FVilnius`);
+  if(!r.ok)return;const j=await r.json(),acc={};
+  j.daily.time.forEach((d,k)=>{const v=j.daily.temperature_2m_mean[k];if(v==null)return;const m=d.slice(0,7);(acc[m]=acc[m]||[0,0]);acc[m][0]+=v;acc[m][1]++});
+  const t={};for(const m in acc){const dim=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();if(acc[m][1]>=dim-1)t[m]=Math.round(acc[m][0]/acc[m][1]*10)/10}
+  temps=t;try{localStorage.setItem('kt_temps',JSON.stringify({day,t}))}catch(_){}
+ }catch(_){}
+}
 function renderHist(){
  buildColors();const ids=sortedIds().reverse();if(!ids.length){$('#htab').innerHTML='<p class="empty">Istorija tuščia.</p>';return}
  const ns=names(ids);
- $('#htab').innerHTML=`<table><thead><tr><th>Mėnuo</th>${ns.map(n=>`<th class="n">${esc(n)}</th>`).join('')}<th class="n">Iš viso</th><th class="n">Pokytis</th></tr></thead><tbody>${ids.map(id=>{const t=total(months[id]),p=months[prevId(id)],d=p?r2(t-total(p)):null;return `<tr class="click" data-id="${esc(id)}"><td>${esc(mLabel(id))}</td>${ns.map(n=>{const ls=months[id].lines.filter(l=>l.name===n);return `<td class="n">${ls.length?esc(eur(r2(ls.reduce((a,l)=>a+fin(l),0)))):''}</td>`}).join('')}<td class="n"><b>${esc(eur(t))}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':esc((d>0?'+':'')+eur(d))}</td></tr>`}).join('')}</tbody></table>`;
+ $('#htab').innerHTML=`<table><thead><tr><th>Mėnuo</th>${ns.map(n=>`<th class="n">${esc(n)}</th>`).join('')}<th class="n">Iš viso</th><th class="n">Pokytis</th></tr></thead><tbody>${ids.map(id=>{const t=total(months[id]),p=months[prevId(id)],d=p?r2(t-total(p)):null;return `<tr class="click" data-id="${esc(id)}"><td>${esc(mLabel(id))}</td>${ns.map(n=>{const ls=months[id].lines.filter(l=>l.name===n);return `<td class="n">${ls.length?esc(eur(r2(ls.reduce((a,l)=>a+fin(l),0)))):''}${ls.length&&n===HEATN&&temps[id]!=null?` <span class="note">(${esc(ftemp(temps[id]))})</span>`:''}</td>`}).join('')}<td class="n"><b>${esc(eur(t))}</b></td><td class="n ${d>0?'up':d<0?'dn':''}">${d==null?'':esc((d>0?'+':'')+eur(d))}</td></tr>`}).join('')}</tbody></table><p class="note">Skliausteliuose prie „Šiluma ir karštas vanduo“ – vidutinė mėnesio oro temperatūra Širvintose (Open-Meteo).</p>`;
 }
 $('#htab').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;if(dirty){msg('Pirmiausia išsaugokite arba atšaukite pakeitimus.');return}select(tr.dataset.id);location.hash='ivedimas'});
 $('#bcsv').addEventListener('click',async()=>{
@@ -486,6 +501,7 @@ async function loadAll(){
  if(!data.length)msg('Duomenų dar nėra. Spauskite „+ Naujas mėnuo“.');else msg('');
  const ids=sortedIds();cur=ids[ids.length-1]||null;draft=cur?clone(months[cur]):null;dirty=false;
  renderForm();renderAll();route();
+ loadTemps().then(()=>{if($('#v-istorija').classList.contains('on'))renderHist()});
 }
 $('#lform').addEventListener('submit',async e=>{
  e.preventDefault();const em=$('#lem').value.trim(),pw=$('#lpw').value,st=$('#lst');
